@@ -1,0 +1,20 @@
+FONTLOG for 세모꼴 (Semokkol)
+========================================
+
+곁줄기를 세모로 바꾼 글꼴
+A Hangul display face that turns every short vowel stroke into a solid triangle. Circles become diamonds and the corners lean. Two weights.
+
+Version 0.600, 2026-12-17
+License: SIL Open Font License 1.1 (OFL.txt)
+
+AI
+--
+글자를 그리는 스크립트와 글꼴 제작, 검사에 AI(Claude)를 썼다. 방향을 잡고 시안을 고르고 고칠 곳을 짚은 사람은 한하람이다.
+Claude was used for the drawing scripts, font production and checks. Han Haram set the direction and chose between versions.
+No image-generation AI was used.
+
+ChangeLog / 바뀐 내용
+---------------------
+2026-12-17 (Version 0.600)
+- 첫 공개. 한글 11,172자를 포함해 12,322자. Bold, Light.
+  First public release.
