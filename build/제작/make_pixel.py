@@ -4,7 +4,7 @@ import sys,os,math
 from base import *
 from fontTools.pens.t2CharStringPen import T2CharStringPen
 from fontTools.pens.ttGlyphPen import TTGlyphPen
-VER='0.600'
+VER='1.000'
 PLAIN='PLAIN' in os.environ      # 세 번째 부호 묶음을 뺀다
 ONLY=[ord(c)-0xAC00 for c in os.environ['ONLY'] if '가'<=c<='힣'] if 'ONLY' in os.environ else range(11172)      # 시험 굽기: ONLY='고칠 글자들'
 COMP=[chr(c) for c in range(0x3131,0x3164)]
@@ -90,7 +90,14 @@ def italic():
             g[ord(ch)]=ink(p); a[ord(ch)]=w*U
         for ch,px in PS.mixed().items(): g[ord(ch)]=ink(px); a[ord(ch)]=16*U
         for ch,px in EX.oldpx(PIX).items(): g[ord(ch)]=ink({(x+1,y-2) for x,y in PIX.shear(PIX.serif(px))}); a[ord(ch)]=16*U
-    sh=lambda s:{(x+1,y-2) for x,y in PIX.shear(PIX.serif(s))}      # 열네 칸에 짜서 양옆을 한 칸씩 비운다
+    def join(p):
+        """0.700: 기울이면 계단이 모서리로만 닿아 획이 끊겨 보인다. 모서리 이음마다 안쪽 한 칸을 메워 한 획으로 잇는다 (2026-12-21 하람: 조형이 별로)"""
+        q=set(p)
+        for x,y in p:
+            if (x+1,y+1) in p and (x+1,y) not in p and (x,y+1) not in p: q.add((x+1,y))
+            if (x-1,y+1) in p and (x-1,y) not in p and (x,y+1) not in p: q.add((x-1,y))
+        return q
+    sh=lambda s:join({(x+1,y-2) for x,y in PIX.shear(PIX.serif(s))})      # 열네 칸에 짜서 양옆을 한 칸씩 비운다
     for j in COMP: g[ord(j)]=ink(sh(PIX.alone(j))); a[ord(j)]=16*U
     for i in ONLY: d,w=PIX.side(*key(i)); g[0xAC00+i]=ink(mv(sh(PIX.syl(*key(i))),d)); a[0xAC00+i]=w*U      # 된소리와 두 기둥 글자는 한 칸 넓다
     g[0xAD],a[0xAD]=g[45],a[45]
@@ -335,9 +342,10 @@ def cellfont(en,ko,M,S,E,u,dy,A,asc,desc,part,keyf,wt,gap,tgt,step,air=0,pole=0)
         for ch,px in EX.oldpx(E).items(): g[ord(ch)]=glyph(mv(px,d,-dy)); a[ord(ch)]=A*u
     for j in COMP: g[ord(j)]=glyph(mv(E.alone(j),d,-dy)); a[ord(j)]=A*u
     from grey import H as SAM
+    LIFT=3      # 1.0: 성긴 글자(그 스 고)는 한 단계 더 굵게. 빽빽한 쪽은 활 훌 빨이 흐려지지 않게 -2 그대로
     import math,statistics as st
     nc=lambda i:len(E.syl(*key(i)))/(A+(key(i)[1] in 'ㅐㅒㅔㅖㅙㅞ')); MID=st.mean(nc(ord(c)-0xAC00) for c in SAM)
-    lev=lambda i:max(-2,min(2,round(math.log(MID/nc(i))/.16)))      # 글줄의 회색조: 성긴 글자는 줄과 점을 조금 굵게, 빽빽한 글자는 조금 가늘게
+    lev=lambda i:max(-2,min(LIFT,round(math.log(MID/nc(i))/.16)))      # 글줄의 회색조: 성긴 글자는 줄과 점을 조금 굵게, 빽빽한 글자는 조금 가늘게
     for i in ONLY: g[0xAC00+i]=glyph(mv(E.syl(*key(i)),d,-dy),lev(i)); a[0xAC00+i]=(A+(key(i)[1] in 'ㅐㅒㅔㅖㅙㅞ'))*u      # 오른쪽 끝에 기둥이 서는 글자는 한 칸 넓게
     K=kernings(Q,[c for c in PAIR if c in Q],u,tgt,-3,2,reach=2,near=.5); print(en,'부품',len(ex),flush=True)
     g[0xAD],a[0xAD]=g[45],a[45]
@@ -349,19 +357,20 @@ def crt():
         """왼쪽은 둥글게 시작하고 오른쪽은 길게 가늘어지는 줄 k개"""
         p=TTGlyphPen(None); x0=-.1*u; x1=(n-.25)*u; e=(n+t)*u; f=lambda x,y:(round(x),round(y)); q=.4142
         for i in range(k):
-            m=(i+.5)*u+UP; a,b=LEAD,H+lv*.6
+            m=(i+.5)*u+UP; a,b=LEAD,H+lv*(.6 if lv<=0 else 1.1)      # 1.0: 성긴 쪽은 단계마다 더 굵게
             p.moveTo(f(x0+a,m+b)); p.lineTo(f(x1,m+b)); p.qCurveTo(f(x1+(e-x1)*2/3,m),f(e,m)); p.qCurveTo(f(x1+(e-x1)*2/3,m),f(x1,m-b)); p.lineTo(f(x0+a,m-b)); p.qCurveTo(f(x0+a-a*q,m-b),f(x0,m-b*q),f(x0,m)); p.qCurveTo(f(x0,m+b*q),f(x0+a-a*q,m+b),f(x0+a,m+b)); p.closePath()
         return p.glyph()
-    part.row=False
-    cellfont('Jusaseon','주사선체',CR,CS,SCAN,u,3,27,25*u,7*u,part,lambda y,g:2 if g>2 else 1.5 if g==2 else .5,400,((1,2),8,4),3,25,air=1,pole=1)
+    part.row=False; TRAIL=4.5      # 1.0(1.000): 글자 안쪽으로 넓게 열린 자리에서는 잔상 꼬리를 틈의 절반까지(이 칸 수까지) 끈다. 0.900까지는 2
+    cellfont('Jusaseon','주사선체',CR,CS,SCAN,u,3,27,25*u,7*u,part,lambda y,g:min(TRAIL,g*.5) if 3<g<99 else 2 if g>2 else 1.5 if g==2 else .5,400,((1,2),8,4),3,25,air=1,pole=1)
 def dot():
     from cellroman import AR,AS,ARCADE
     u=42; DX,DY=-10,10      # 1008은 42의 24배: 48의 배수 크기에서 점의 한가운데가 화소 한가운데에 온다
-    def rad(y): y=min(18,max(-2,y)); return 20.5-8*((18-y)/20)**1.2
+    def rad(y): y=min(18,max(-2,y)); return 20.5-FADE*((18-y)/20)**1.2
+    FADE=8      # 1.0: 아래로 갈수록 작아지는 점. 0.700은 8로 바닥 줄(그 스 고의 보, 받침)이 옅었다
     def part(n,y,k,lv=0):
         p=TTGlyphPen(None)
         for j in range(k):
-            r=min(20.6,rad(y+j)*(1+lv*.028)); q=r*.4142
+            r=min(20.6,rad(y+j)*(1+lv*(.028 if lv<=0 else .05))); q=r*.4142      # 1.0: 성긴 글자의 아래쪽 작은 점을 더 키운다
             for i in range(n):
                 X=(i+.5)*u+DX;Y=(j+.5)*u+DY;f=lambda a,b:(round(X+a),round(Y+b))
                 p.moveTo(f(r,0));p.qCurveTo(f(r,-q),f(q,-r),f(0,-r));p.qCurveTo(f(-q,-r),f(-r,-q),f(-r,0));p.qCurveTo(f(-r,q),f(-q,r),f(0,r));p.qCurveTo(f(q,r),f(r,q),f(r,0));p.closePath()

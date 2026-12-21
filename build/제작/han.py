@@ -84,7 +84,19 @@ class Han:
         if ty=='M': return max(0,top-1)*k,21*m
         if ty=='MU': return max(0,top-3)*k,2*k
         return max(0,top-5.5)*k,0
-    def syl(s,l,v,t,f=1): return s.draw(s.plan(l,v,t,f))
+    THCAP=1
+    FLEX=0                     # 0.700부터: 빽빽한 글자에서 가로줄기를 가늘게 하기 전에 획 사이(slit)를 이 비율까지 먼저 줄인다. 0이면 0.600 그대로
+    def syl(s,l,v,t,f=1):
+        o=s.plan(l,v,t,f)
+        if not s.FLEX or o['th']>=s.th*f*s.THCAP*.97: return s.draw(o)
+        keep=s.slit
+        try:
+            for k in(.9,.8,.7,.6,.5):
+                if k<s.FLEX: break
+                s.slit=keep*k; o=s.plan(l,v,t,f)
+                if o['th']>=s.th*f*s.THCAP*.97: break
+            return s.draw(o)
+        finally: s.slit=keep
     def plan(s,l,v,t,f=1):
         H,W=s.H,s.W; pc=H/100; slit=s.slit
         vs=CV.get(v,v); hv=vs[0] if vs[0] in 'ㅗㅛㅜㅠㅡ' else ''; vv=vs[-1] if vs[-1] not in 'ㅗㅛㅜㅠㅡ' else ''
@@ -96,7 +108,7 @@ class Han:
         hh=[j for j in(l,t) if j and last(j)=='ㅎ']; holes=mx(HOLE,l)+(mx(HOLE,t) if t else 0)
         stubmin={'ㅗ':.62,'ㅛ':.62,'ㅜ':.5,'ㅠ':.5}.get(hv,0)
         nsl=(1 if hv=='ㅡ' else .4 if hv and hv in 'ㅗㅛ' else 1 if hv else 0)+(1 if t else 0)+(.8 if under else 0)
-        th=min(s.th*f,(H-(nsl+len(hh)*s.hgap)*slit)/(nt+holes*s.gr+stubmin))
+        th=min(s.th*f*s.THCAP,(H-(nsl+len(hh)*s.hgap)*slit)/(nt+holes*s.gr+stubmin))      # THCAP: 성긴 글자의 가로줄기가 빽빽한 글자보다 너무 굵지 않게(0.700)
         mt,mb=s.margins(l,ty,100*th/H); mt*=pc;mb*=pc; A=H-mt-mb
         # 남는 높이를 흰 공간에 나눈다
         need=lambda c:s._stack(l,hv,t,ty,th,c,under,open_l)

@@ -17,7 +17,7 @@ STY={ # 이름: 영문, 한글, 굵기이름, 무게, 양식(로마자의 굵기
 'races':('Jilju','질주체','Stripe',800,S(170,130,'cut',46,arch=False,flat=.4,air=.2,neat=True,vh=1.6),(500,540),26,'race'),
 'tri':('Semokkol','세모꼴','Light',300,S(38,36,'sharp',0,kind='tri',dot='circle',arch=False,miter=3.2),(450,500),56,None),
 'trib':('Semokkol','세모꼴','Bold',700,S(103,91,'sharp',0,kind='tri',dot='circle',arch=False,miter=3.2,air=.2,vh=1.6),(490,520),44,None)}
-for k,c in(('cut',24),('cutb',26),('cuts',26)): STY[k][4].cw=c      # 모깎기체의 틈
+for k,c in(('cut',15),('cutb',16),('cuts',16)): STY[k][4].cw=c      # 모깎기체의 틈
 for k in('cuts','races'): STY[k][4].stripe=1
 HANS={'tube':bold.Orb,'cut':bold.MiterLight,'cutb':bold.Miter,'cuts':bold.Miter,'race':bold.Blade,'races':bold.Blade,'tri':bold.DeltaLight,'trib':bold.Delta}
 def letters(key,st,W,XH):
@@ -29,7 +29,7 @@ def letters(key,st,W,XH):
     elif getattr(st,'cw',0): LT=roman.knock(LT,st.tv,st.th,st.cw)
     return roman.dress(LT,st,XH,HANS[key]() if st.kind=='tri' else None)
 COMP=[chr(c) for c in range(0x3131,0x3164)]
-VER='0.600'
+VER='1.000'
 ONLY=[ord(c)-0xAC00 for c in os.environ['ONLY'] if '가'<=c<='힣'] if 'ONLY' in os.environ else range(11172)      # 시험 굽기: ONLY='고칠 글자들'
 DROP=[]
 def slice_(p,cut,m):

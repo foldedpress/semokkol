@@ -36,9 +36,17 @@ class Grid(Cells):
             g=1 if h>=7 else 0; i=1 if w>=6 else 0
             return p|R(x0,y1-2,x1,y1-1)|s.o((x0+i,y0,x1-i,y1-2-g),1,1)
         return super().jamo(j,B,t,b,pos)
+    def gi(s,B,t,b,pos):
+        """ㄱ: 0.700부터 흐르는 다리도 ㅅ처럼 매끈한 빗금으로 긋도록 적어 둔다"""
+        p,X=super().gi(B,t,b,pos)
+        if LEGS is not None and t==1:
+            x0,y0,x1,y1=B; bent=[y for y in range(y0,y1-b) if X(y)!=x1-t]
+            if bent: yb=max(bent); LEGS.add(((x1-t,yb+1),None,(X(y0),y0),frozenset((X(y),y) for y in range(y0,yb+1))))
+        return p,X
     def o(s,B,t,b):
         """ㅇ: 모를 두 칸 계단으로 깎고 속공간의 모도 메운 여덟모. ㅁ과 갈리는 자리다. 기둥 옆의 좁고 높은 ㅇ은 한 칸만 깎고 속공간을 둥글게 한다(blob의 eye)"""
         x0,y0,x1,y1=B; w,h=x1-x0,y1-y0; a=2 if w>=7 else 1; c=2 if h>=5 and a==2 else 1
+        if LOWO and h==5 and w>=7: a=c=1      # 1.0(0.900): 다섯 줄 ㅇ(오 우 으)은 마름모 대신 모를 한 칸 깎은 둥근 네모. 속공간 안 혹이 사라지고 가장 옅던 으 오가 채워진다
         p=R(x0+a,y0,x1-a,y0+1)|R(x0+a,y1-1,x1-a,y1)|R(x0,y0+c,x0+1,y1-c)|R(x1-1,y0+c,x1,y1-c)
         if a==2: p|={(x,y) for x in(x0+1,x1-2) for y in(y0+1,y1-2)}
         return p
@@ -53,8 +61,9 @@ class Grid(Cells):
         if two and n>4: k=max(k,rd(h*.42)); n=h-1-k               # 좁고 높은 ㅆ은 목을 길게 잡아 기둥 네 개가 나란히 서지 않게 한다
         p|=R(c,top-k,c+1,top+1)
         for d,m in((-1,L),(1,M)):
-            b=0
-            for i in range(1,n+1): e=min(m,i) if two else m*i//n if m>n else max(1,math.ceil(m*i/n-1e-9)); p|={(c+d*z,top-k-i) for z in range(min(b+1,e),e+1)}; b=e
+            b=0; leg=[]
+            for i in range(1,n+1): e=min(m,i) if two else m*i//n if m>n else max(1,math.ceil(m*i/n-1e-9)); q={(c+d*z,top-k-i) for z in range(min(b+1,e),e+1)}; p|=q; leg+=sorted(q); b=e
+            if LEGS is not None and n: LEGS.add(((c,top-k),(c+d*min(m,n),top-k-min(m,n)) if two and m<n else None,(c+d*b,top-k-n),frozenset(leg)))
         return p
     def twin(s,j,B):
         x0,y0,x1,y1=B; w=x1-x0; p=set()
@@ -86,7 +95,16 @@ class Grid(Cells):
         if t and (r['f1']-r['f0']<min(need(EASY,t),5) or q['fx1']-q['fx0']<wn(t)): return False
         if r['vv'] in 'ㅏㅑ' and r['vv'] and q['arm']<2 and s.W>=10: return False
         return True
+LEGS=None                  # fork가 다리를 적어 두는 곳: (목 끝 칸, 꺾이는 칸 또는 None, 발 칸, 다리 칸들)
 GRIDS={n:Grid(n) for n in range(9,17)}
+@lru_cache(None)
+def legs(l,v,t):
+    """이 글자의 ㅅ ㅈ ㅊ 다리들. 0.700부터 다리는 칸 계단 대신 매끈한 빗금으로 긋는다 (2026-12-21 하람)"""
+    global LEGS
+    n,px=pick(l,v,t); LEGS=set()
+    try: Grid(n).syl(l,v,t)
+    finally: got,LEGS=LEGS,None
+    return tuple(g for g in got if g[3]<=px)
 @lru_cache(None)
 def pick(l,v,t):
     """(격자 칸 수, 칸 집합)"""
@@ -181,23 +199,110 @@ def goal():
     from grey import H
     from statistics import mean
     return mean(ink(n,p,stroke(n)) for n,p in(pick(*key(ord(c)-0xAC00)) for c in H))
+W0=96                      # 1.000(12-21 하람): 끝 방울을 없애고 두께가 한결같아 보이게. 0.700b에서는 104였다 # 모든 글자의 방울 굵기. 0.700부터: 성긴 자 가(127)와 빽빽한 물 글(84)이 따로 놀던 것을 한 굵기로 (2026-12-21 하람: 물과 먹, 글과 자의 회색조가 너무 다르다)
+TX=30                      # 한 칸 벌어진 두 세로획 사이에 늘 남기는 틈
 def weight(n,px):
-    """회색조: 성긴 글자는 방울을 조금 키우고, 빽빽한 글자는 조금 줄인다"""
-    b=stroke(n); e,lo,hi=TONE; lo+=.03*(n>13)      # 열네 칸부터는 덜 줄여 물 들 울이 을 를과 같은 굵기로 서게 한다
-    return min(b*min(hi,max(lo,(goal()/ink(n,px,b))**e)),BOX/n*1.62)
+    """획 굵기는 글자마다 같게 두고, 빽빽한 글자는 획 사이 틈을 줄인다. 틈이 모자랄 때만 가늘어진다"""
+    return min(W0+SPARSE*max(0,13-n)-DENSE*max(0,n-11),2*BOX/n-TX)
+DENSE=4                    # 1.000(12-21 하람): 물 글 울처럼 11칸보다 빽빽한 글자는 칸마다 이만큼 가늘게. 글줄에서 물결 먹물 방울이 튀지 않게
+SPARSE=0                   # 1.000에서 0(0.700b는 4). 두께를 한결같게 두려고 성긴 글자를 따로 굵게 하지 않는다 # 성긴 격자(9칸)는 흰 땅이 넓어 같은 굵기에서 옅어 보인다. 13칸보다 한 칸 성길 때마다 이만큼 굵게
+LOWO=True
 EYE=.4                     # 낮은 ㅇ의 속공간을 양옆으로 넓히는 칸
-TIGHT=40                   # 한 칸 벌어진 두 가로획 사이에 늘 남기는 틈. ㄹ 속이 메지 않게 한다
+TIGHT=40                   # 1.000에서 40(0.700b는 30) # 한 칸 벌어진 두 가로획 사이에 늘 남기는 틈. ㄹ 속이 메지 않게 한다(0.600은 40)
+HDROP=40                   # 1.000(12-21 하람: 줄글에서 눈이 훑는 선이 가지런해야): 가로모임(오 우 그 을)의 윗선이 세로모임 닿자(아 이의 ㅇ)보다 50쯤 높았다. 이만큼 내린다
 def line_of(l,v,t,px,n):
     """글줄의 윗선과 아랫선: (꼭대기, 바닥). 가로모임은 받침이 있고 없고에 따라 한 높이씩, 기둥이 있는 글자는 기둥 끝에 맞춘다. 뾰족한 머리는 조금 더 올린다"""
     vs=CV.get(v,v)
     if vs[-1] not in 'ㅗㅛㅜㅠㅡ': return 814,-112
     peak=20 if last(l) in 'ㅅㅊㅎ' else 0      # 점이나 뿔로 시작하는 닿자
-    if t: return (800 if n>13 else 786)+peak*.7,-112
-    return 762+peak,-112 if v in 'ㅜㅠ' else -8
+    if t: return (800 if n>13 else 786)-HDROP+peak*.7,-112
+    return 762-HDROP+peak,-112 if v in 'ㅜㅠ' else -8
+DROP=1.32                  # 획 끝 방울을 획 굵기보다 이만큼 부풀린다(0.700b). 고른 회색조 위에 방울모꼴의 성격을 다시 세운다
+FALL={(0,1):1.46,(1,0):1.0,(-1,0):1.0,(0,-1):1.0,None:1.18}      # 끝이 향하는 쪽마다: 방울은 아래로만 맺힌다
+SWELL=.15                    # 1.0: 13칸보다 한 칸 성길 때마다 끝 방울을 이 몫만큼 더 키운다. 그 니 나 거처럼 옅은 글자에 먹과 성격을 함께 더한다
+ROOM=30                     # 1.0: 끝 방울과 곁 획 사이에 늘 남기는 틈(0이면 0.700b처럼 칸으로만 붐빔을 본다)
+SNUG=1.1                   # 곁에 다른 획이 바짝 있으면 이만큼만
+LEGW=1.32                  # 계단 다리 칸의 방울 크기(획 굵기에 대한 몫)
+LEGSW=.1                    # 1.0(1.000): 13칸보다 한 칸 성길 때마다 다리 방울을 이 몫만큼 더 키운다. 가장 옅게 남은 스 소 사를 채운다
+MODE='now'                  # 1.000(12-21 하람: 끝에 방울 맺히는 거 별로, 두께만 일정하게): 끝 방울 없이, 계단 다리를 같은 굵기의 곧은 막대로. 0.700b는 'stair' # 0.700b (2026-12-21 하람이 고름): 계단 다리의 꿈틀거림을 되살리고, 아래로 끝나는 획은 방울로 맺는다
+PEARL=(.8,1.12)            # 획을 구슬 꿰듯: 칸 사이는 이만큼 잘록, 칸마다 이만큼 부푼 방울
+DRIP=(.74,1.3)             # ㅅ ㅈ ㅊ 다리: 목에서 가늘게 나와 발에서 방울로 맺힌다
+def ends(px,cut):
+    """획 끝 칸과 외딴 점: (칸, 나가는 방향 또는 None, 곁이 붐비는가)"""
+    P=set(px); out=[]
+    for x,y in P-cut:
+        nb=[(a,b) for a in(-1,0,1) for b in(-1,0,1) if (a or b) and (x+a,y+b) in P]
+        if len(nb)>1: continue
+        own={(x+k*nb[0][0],y+k*nb[0][1]) for k in range(-3,4)} if nb else {(x,y)}
+        busy=any((x+a,y+b) in P and (x+a,y+b) not in own for a in range(-2,3) for b in range(-2,3) if max(abs(a),abs(b))==2)
+        out.append(((x,y),nb[0] if nb else None,busy))
+    return out
+def disc(P,C,r):
+    x,y=C; k=K*r; T=lambda a,b:(round(a,1),round(b,1))
+    P.moveTo(T(x+r,y)); P.curveTo(T(x+r,y+k),T(x+k,y+r),T(x,y+r)); P.curveTo(T(x-k,y+r),T(x-r,y+k),T(x-r,y))
+    P.curveTo(T(x-r,y-k),T(x-k,y-r),T(x,y-r)); P.curveTo(T(x+k,y-r),T(x+r,y-k),T(x+r,y)); P.closePath()
+def taper(P,A,B,ra,rb):
+    """반지름이 ra에서 rb로 바뀌는 빗금: 두 원과 그 바깥 접선"""
+    dx,dy=B[0]-A[0],B[1]-A[1]; L=math.hypot(dx,dy) or 1; ux,uy=dx/L,dy/L
+    s=max(-.95,min(.95,(ra-rb)/L)); c=math.sqrt(1-s*s)
+    n1=(s*ux-c*uy,s*uy+c*ux); n2=(s*ux+c*uy,s*uy-c*ux)
+    T=lambda p:(round(p[0],1),round(p[1],1)); q=lambda C,r,n:(C[0]+n[0]*r,C[1]+n[1]*r)
+    P.moveTo(T(q(A,ra,n2))); P.lineTo(T(q(B,rb,n2))); P.lineTo(T(q(B,rb,n1))); P.lineTo(T(q(A,ra,n1))); P.closePath()
+    disc(P,A,ra); disc(P,B,rb)
 def hangul(l,v,t,P,ox=30):
     n,px=pick(l,v,t); w=weight(n,px); c=BOX/n; T,B=line_of(l,v,t,px,n); ys=[y for _,y in px]; a,b=min(ys),max(ys)
     for _ in range(3): cy=min(c*1.1,max(c*.9,(T-B-w)/(b-a))); w=min(w,2*cy-TIGHT)
-    blob(px,c,w,P,ox,T-w/2-(b+.5)*cy,high=cy,eye=EYE)      # 칸의 높이를 조금 늘이거나 줄여 윗선과 아랫선을 함께 맞춘다
+    oy=T-w/2-(b+.5)*cy; L=() if MODE in('stair','flat') else legs(l,v,t)
+    from pathops import Path
+    cut=set().union(*(g[3] for g in L)) if L else set(); body=Path(); pen=body.getPen()
+    ww,wb=(w*PEARL[0],w*PEARL[1]) if MODE=='pearl' else (w*.9,w*1.22) if MODE=='node' else (w,w)
+    blob(frozenset(set(px)-cut),c,ww,pen,ox,oy,high=cy,eye=EYE)      # 칸의 높이를 조금 늘이거나 줄여 윗선과 아랫선을 함께 맞춘다
+    at=lambda q:(ox+(q[0]+.5)*c,oy+(q[1]+.5)*cy); r=w/2; feet=set()
+    for neck,bend,foot,_ in L:
+        pts=[at(neck)]+([at(bend)] if bend else [])+[at(foot)]; feet.add(foot)
+        for i,(A,B_) in enumerate(zip(pts,pts[1:])):
+            ra=r*(DRIP[0] if i==0 else 1); rb=r*(DRIP[1] if B_==pts[-1] else 1)
+            if MODE=='now': ra=rb=r
+            taper(pen,A,B_,ra*ww/w,rb*ww/w)
+            if MODE!='pearl': continue
+            m=max(1,round(math.hypot(B_[0]-A[0],B_[1]-A[1])/c))
+            for j in range(1,m+(0 if B_==pts[-1] else 1)): u=j/m; disc(pen,(A[0]+(B_[0]-A[0])*u,A[1]+(B_[1]-A[1])*u),wb/2*(ra+(rb-ra)*u)/r)
+    if MODE=='stair' and LEGW>1:      # 계단 다리는 모서리로만 잇닿아 곧은 획보다 가늘어 보인다. 다리 칸마다 방울을 조금 키워 같은 굵기로 보이게
+        for g in legs(l,v,t):
+            for q in g[3]: disc(pen,at(q),r*(1+(LEGW-1)*(1+LEGSW*max(0,13-n))))      # 1.0(1.000): 성긴 글자의 다리 방울을 더 키운다
+    if MODE=='pearl':
+        for q in set(px)-cut: disc(pen,at(q),wb/2)
+    if MODE=='node':      # 획이 꺾이거나 갈라지는 칸에만 방울을 맺는다
+        P_=set(px)
+        for x,y in P_-cut:
+            o=[(a,b) for a,b in((1,0),(-1,0),(0,1),(0,-1)) if (x+a,y+b) in P_]
+            if len(o)>=3 or (len(o)==2 and o[0][0]!=-o[1][0] and o[0][1]!=-o[1][1]): disc(pen,at((x,y)),wb/2)
+    for q,d,busy in ends(px,cut|feet):
+        k=FALL.get(d,FALL[None]) if MODE in('drop','stair') else 1      # 방울은 아래로 맺힌다: 아래로 끝나는 획이 가장 크고, 위로 끝나는 획은 거의 그대로
+        if k>1 and ROOM:      # 1.0: 붐비는지는 방울이 실제로 닿는지로 잰다. 니 나 다의 기둥처럼 대각선 너머에 획이 있어도 방울이 맺힌다
+            k=1+(k-1)*(1+SWELL*max(0,13-n)); C0=at(q); own={(q[0]+i*d[0],q[1]+i*d[1]) for i in range(-3,4)} if d else {q}
+            near=[at(o) for o in set(px)-own if abs(o[0]-q[0])<=3 and abs(o[1]-q[1])<=3]
+            ctr=lambda k:(C0[0],C0[1]-(k-1)*r*.8 if d==(0,1) else C0[1])
+            while k>1 and any(math.hypot(ctr(k)[0]-a,ctr(k)[1]-b)<r*k+r+ROOM for a,b in near): k-=.02
+            k=max(k,min(SNUG,FALL.get(d,FALL[None])))
+        elif busy: k=min(k,SNUG)
+        if k>1: disc(pen,(lambda C:(C[0],C[1]-(k-1)*r*.8 if d==(0,1) else C[1]))(at(q)),r*k)
+    try: body.simplify()
+    except Exception:
+        try: body.simplify(fix_winding=False)
+        except Exception: pass
+    body.draw(P)
+def rod(P,A,B,r):
+    """두 점을 잇는 둥근 끝 빗금. 잉크를 왼쪽에 두고 돈다"""
+    dx,dy=B[0]-A[0],B[1]-A[1]; L=math.hypot(dx,dy) or 1; ux,uy=dx/L,dy/L; nx,ny=-uy,ux; k=K*r
+    T=lambda p:(round(p[0],1),round(p[1],1))
+    P.moveTo(T((A[0]-nx*r,A[1]-ny*r))); P.lineTo(T((B[0]-nx*r,B[1]-ny*r)))
+    P.curveTo(T((B[0]-nx*r+ux*k,B[1]-ny*r+uy*k)),T((B[0]+ux*r-nx*k,B[1]+uy*r-ny*k)),T((B[0]+ux*r,B[1]+uy*r)))
+    P.curveTo(T((B[0]+ux*r+nx*k,B[1]+uy*r+ny*k)),T((B[0]+nx*r+ux*k,B[1]+ny*r+uy*k)),T((B[0]+nx*r,B[1]+ny*r)))
+    P.lineTo(T((A[0]+nx*r,A[1]+ny*r)))
+    P.curveTo(T((A[0]+nx*r-ux*k,A[1]+ny*r-uy*k)),T((A[0]-ux*r+nx*k,A[1]-uy*r+ny*k)),T((A[0]-ux*r,A[1]-uy*r)))
+    P.curveTo(T((A[0]-ux*r-nx*k,A[1]-uy*r-ny*k)),T((A[0]-nx*r-ux*k,A[1]-ny*r-uy*k)),T((A[0]-nx*r,A[1]-ny*r)))
+    P.closePath()
 def wide(v):
     """글자 너비. ㅐ ㅔ ㅒ ㅖ ㅙ ㅞ로 끝나면 둘째 기둥이 글자 끝에 서므로 뒤를 그만큼 더 비운다"""
     return 1010 if CV.get(v,v)[-1] in 'ㅐㅔㅒㅖ' else 960

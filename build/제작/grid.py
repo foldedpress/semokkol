@@ -355,6 +355,9 @@ class Slant(Cells):
     """기울여 쓰는 벌. 두 줄에 한 칸씩 오른쪽으로 밀린다. 빗금은 기울인 뒤의 모습으로 계단을 짜고, 돌려줄 때는 기울이기 전 칸으로 되돌린다"""
     lean=2; base=7             # lean줄마다 한 칸, base줄을 축으로
     tails={'R':.42,'RT':.3,'R2':.34,'RT2':.24}; apex=.4
+    def rows(s,l,v,t):
+        s.wide=1 if s.TH==1 and not t and v in 'ㅗㅛㅡㅜㅠ' else 0      # 1.0: 받침 없는 ㅗㅛㅡ(0.900부터 ㅜㅠ도)의 보는 두 줄. 그 스 고 주가 가장 옅던 것을 붓의 눌림처럼 받친다
+        return super().rows(l,v,t)
     def off(s,y): return (y-s.base)//s.lean
     def real(s,y): return (y-s.base-(s.lean-1)/2)/s.lean
     def slope(s,xs,ys,t):
@@ -456,6 +459,7 @@ class Slant(Cells):
     def side(s,l,v,t):
         """(오른쪽으로 옮길 칸, 글자 너비). 세로 모음 왼쪽의 된소리와 두 기둥으로 끝나는 글자는 한 칸 넓다"""
         vv=CV.get(v,v); d=int(l in 'ㄲㄸㅃㅆㅉ' and vv[0] not in 'ㅗㅛㅜㅠㅡ'); return d,16+d+s.far(l,v)+(vv[-1] in 'ㅐㅒㅔㅖ' or (l=='ㅃ' and vv in 'ㅏㅑ'))      # 빠의 곁줄기는 가장 오른쪽에 있어 한 칸 더
+    foot=False     # 긴 기둥 발끝의 꼬리(한글만)
     shy=False      # 로마자: 오른쪽 기둥에 바짝 선 획에는 어깨를 붙이지 않는다(속공간에 점이 박힌다)
     def serif(s,c):
         """가로획 오른쪽 끝에 어깨 한 칸, 긴 기둥 머리 왼쪽에 부리 한 칸. 기울인 뒤에 획과 맞닿는 자리를 고른다"""
@@ -467,12 +471,13 @@ class Slant(Cells):
                 stem=any((x-i,y+1) in c and (x-i,y-1) in c for i in range(n)); X=x+s.off(y)-s.off(y+1)
                 if y+1<s.H and not(s.shy and {(x+2,y),(x+3,y)}&c) and n>=(6 if stem else 4) and e(*[(X+i,y+k) for i in(-1,0,1) for k in(1,2)]): add.add((X,y+1))
             if (x+1,y) in c and (x+2,y) not in c and all((x+i,y-k) in c for i in(0,1) for k in range(1,6)) and e((x-1,y),(x-2,y),(x,y+1),(x+1,y+1),(x-1,y+1),(x-2,y+1),(x-1,y-1),(x-2,y-1)): add.add((x-1,y))
+            if s.foot and (x+1,y) in c and (x-1,y) not in c and (x+2,y) not in c and x+2<s.W and all((x+i,y+k) in c for i in(0,1) for k in range(1,7)) and e((x,y-1),(x+1,y-1),(x+2,y-1),(x+3,y-1),(x+2,y+1),(x+3,y),(x+4,y),(x+3,y+1),(x+2,y-2),(x+3,y-2)): add.add((x+2,y))      # 1.0(1.000): 긴 기둥의 발끝을 오른쪽으로 한 칸 흘려 펜이 빠져나가는 꼴로
         return c|add
     def shear(s,p): return {(x+s.off(y),y) for x,y in p}
 class Arcade(Cells):
     """오락실체. 빗살이 점 세 줄로 굵어, 좁은 자리에서는 굵기보다 낱자의 꼴을 먼저 지킨다"""
     def rows(s,l,v,t):
-        s.wide=1 if not t and v in 'ㅗㅛㅡ' else 0      # 아래로 갈수록 점이 작아지므로 받침 없는 ㅗㅛㅡ의 밑줄은 네 줄
+        s.wide=1 if not t and v in 'ㅗㅛㅡㅜㅠ' else 0      # 1.0(0.900): ㅜㅠ도. 아래로 갈수록 점이 작아지므로 받침 없는 ㅗㅛㅡ의 밑줄은 네 줄
         r=super().rows(l,v,t)
         if t in('ㅅ','ㅈ','ㅊ') and r['hv'] and not r['vv']:      # 납작한 ㅅㅈㅊ받침은 보 밑 빈 줄을 하나만 남기고 키를 얻는다
             lo=r['u0'] if r['hv'] in 'ㅜㅠ' else r['b0']
@@ -524,7 +529,7 @@ class Scan(Cells):
         d=super().mins(l,hv,t,*k)
         if not t and hv and hv in 'ㅗㅛㅡ' and s.only: d['mb']=3
         return d
-    def rows(s,l,v,t): s.only=v in 'ㅗㅛㅡ'; return super().rows(l,v,t)
+    def rows(s,l,v,t): s.only=v in 'ㅗㅛㅡ'; s.wide=1 if not t and v in 'ㅗㅛㅡㅜㅠ' else 0; return super().rows(l,v,t)      # 1.0(0.900): 받침 없는 ㅗㅛㅡㅜㅠ의 보는 세 줄. 기운모꼴, 오락실체와 같은 생각
     def jamo(s,j,B,t,b,pos):
         """ㅊㅎ의 꼭지는 두 줄. 글자 키는 두고 가로줄과 다리를 한 줄 내린다. 납작한 ㅎ은 ㅇ의 속을 지키려고 한 줄로 둔다"""
         x0,y0,x1,y1=B; w,h=x1-x0,y1-y0
@@ -535,7 +540,7 @@ class Scan(Cells):
         return p|R(x0,y1-b,x1,y1)|s.o((x0+i,y0,x1-i,y1-b-g),t,s.ring(b))
 ARCADE=Arcade(W=21,H=21,TV=4,TH=3,NORM=2,corner=2,gr=.45,grx=.45,GAP=.09,fill=.35,vh=1.5,arm=.14,UL=.28,UT=.12,lace=False,part=7)      # 오락실체
 SCAN=Scan(W=25,H=25,TV=3,TH=2,NORM=2,corner=2,gr=.8,grx=.8,GAP=.1,fill=.15,vh=1.6,arm=.14,UL=.28,UT=.12,lace=False,part=7)      # 주사선체
-PIX=Slant(W=14,H=15,TV=2,TH=1,NORM=4,corner=1,gr=1,grx=.8,GAP=.12,fill=.1,vh=2,arm=.14,UL=.3,UT=.12,lace=False,rail=1)                  # 기운모꼴
+PIX=Slant(W=14,H=15,TV=2,TH=1,NORM=4,corner=1,gr=1,grx=.8,GAP=.12,fill=.1,vh=2,arm=.14,UL=.3,UT=.12,lace=False,rail=1,foot=True)              # 기운모꼴
 def key(i): return CHO[i//588],JUNG[i//28%21],JONG[i%28]
 def sheet(E,rows,out,u=6,pad=1):
     from PIL import Image,ImageDraw

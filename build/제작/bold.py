@@ -502,3 +502,15 @@ class Blade(Race):
     def bb(s,b,tv,th,pos):
         x0,y0,x1,y1=b; c=(x0+x1)/2; return s.jb(b,tv,th,pos)+[s.bar(c-tv*.55,y0+9,c+tv*.55,y1)]
     def pole(s,x0,y0,x1,y1): d=min((x1-x0)*.42,(y1-y0)*.2); return s.poly([(x0,y1),(x1,y1),(x1,y0+d),(x0,y0)],'sharp')
+
+# 0.700 (2026-12-21 하람: 물과 먹, 글과 자의 회색조가 너무 다르다): 굽은관체, 모깎기체, 질주체는 획 굵기를 지키고 틈을 줄인다.
+# 농도 맞추기는 굵기를 글자마다 바꾸므로 아주 약하게만 건다. 세모꼴(Delta)은 하람이 괜찮다고 해서 그대로 둔다
+for _C in(Orb,Miter,MiterLight,Blade): _C.FLEX=.6; _C.tone=(.25,.95,1.05)
+for _C in(Miter,Blade): _C.THCAP=.88
+# 0.700b (2026-12-21 하람: 조형적인 재미를 포기하지 마, 회색조는 고르게 하되): 벌마다 성격을 한 걸음 더 민다
+Blade.cut=2.8; Blade.out=Blade.o_=40          # 질주체: 칼날을 길게, 왼쪽으로 더 뻗게
+Miter.cw=16; Miter.R=150                      # 모깎기체 Bold, Stripe: 틈은 가늘게, 모는 크게 깎는다(하람이 시안 C를 고름)
+MiterLight.cw=15; MiterLight.R=68             # 모깎기체 Light도 같은 몫으로
+# 1.0 개선은 벌 묶음마다 따로 적는다(2026-12-21, 에이전트 셋이 나눠 맡음)
+import os as _os
+for _f in('push_bm.py','push_od.py'): exec(open(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)),_f)).read())
