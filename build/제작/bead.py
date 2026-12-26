@@ -209,14 +209,38 @@ SPARSE=0                   # 1.000에서 0(0.700b는 4). 두께를 한결같게 
 LOWO=True
 EYE=.4                     # 낮은 ㅇ의 속공간을 양옆으로 넓히는 칸
 TIGHT=40                   # 1.000에서 40(0.700b는 30) # 한 칸 벌어진 두 가로획 사이에 늘 남기는 틈. ㄹ 속이 메지 않게 한다(0.600은 40)
-HDROP=40                   # 1.000(12-21 하람: 줄글에서 눈이 훑는 선이 가지런해야): 가로모임(오 우 그 을)의 윗선이 세로모임 닿자(아 이의 ㅇ)보다 50쯤 높았다. 이만큼 내린다
+# 1.100 (2026-12-22 하람: 방보다 울이 내려와 보인다). 1.000은 가로모임을 통째로 40 내려 아, 이의 닿자(710)에 맞췄는데, 방처럼 윗줄까지 쓰는 글자(814) 옆에서 울(760), 모(722)가 처졌다.
+# 이제 글자를 내리지 않고 첫닿자의 윗선을 한 줄로 맞춘다. 기둥 끝은 814, 첫닿자는 받침이 없으면 HEAD[0], 있으면 HEAD[1]. 기둥 옆 닿자(아 안 방)도 제 바닥은 둔 채 그 줄까지 늘이거나 줄인다
+HEAD=752,784
+PEAK=18                    # ㅂ의 뿔, ㄴ의 기둥, ㅅ의 꼭대기, ㅊㅎ의 점처럼 좁은 머리는 이만큼 더 올린다
+def peak(l): return PEAK if last(l) in 'ㅂㄴㅅㅊㅎ' else 0
 def line_of(l,v,t,px,n):
-    """글줄의 윗선과 아랫선: (꼭대기, 바닥). 가로모임은 받침이 있고 없고에 따라 한 높이씩, 기둥이 있는 글자는 기둥 끝에 맞춘다. 뾰족한 머리는 조금 더 올린다"""
+    """글줄의 윗선과 아랫선: (꼭대기, 바닥). 가로모임은 첫닿자의 윗선에, 기둥이 있는 글자는 기둥 끝에 맞춘다"""
     vs=CV.get(v,v)
     if vs[-1] not in 'ㅗㅛㅜㅠㅡ': return 814,-112
-    peak=20 if last(l) in 'ㅅㅊㅎ' else 0      # 점이나 뿔로 시작하는 닿자
-    if t: return (800 if n>13 else 786)-HDROP+peak*.7,-112
-    return 762-HDROP+peak,-112 if v in 'ㅜㅠ' else -8
+    return HEAD[bool(t)]+peak(l),-112 if t or v in 'ㅜㅠ' else -8
+def islands(px):
+    """모서리까지 이어진 칸끼리 묶는다"""
+    left=set(px); out=[]
+    while left:
+        q=[left.pop()]; g=set(q)
+        while q:
+            x,y=q.pop()
+            for a in(-1,0,1):
+                for b in(-1,0,1):
+                    c=(x+a,y+b)
+                    if c in left: left.remove(c); g.add(c); q.append(c)
+        out.append(g)
+    return out
+def heads(l,v,t,n,px):
+    """기둥 옆 닿자(섞임모임은 보까지)의 칸. 기둥이나 받침과 붙어 있으면 빈 집합"""
+    if CV.get(v,v)[-1] in 'ㅗㅛㅜㅠㅡ': return frozenset()
+    E=GRIDS[n]; r=E.rows(l,v,t); q=E.cols(l,v,t,r); f=r['f1'] if t else -1; H=set()
+    for g in islands(px):
+        if max(y for _,y in g)<f: continue                          # 받침
+        if any(x>=q['s1'] and y>=max(f,0) for x,y in g): continue      # 기둥
+        H|=g
+    return frozenset(H)
 DROP=1.32                  # 획 끝 방울을 획 굵기보다 이만큼 부풀린다(0.700b). 고른 회색조 위에 방울모꼴의 성격을 다시 세운다
 FALL={(0,1):1.46,(1,0):1.0,(-1,0):1.0,(0,-1):1.0,None:1.18}      # 끝이 향하는 쪽마다: 방울은 아래로만 맺힌다
 SWELL=.15                    # 1.0: 13칸보다 한 칸 성길 때마다 끝 방울을 이 몫만큼 더 키운다. 그 니 나 거처럼 옅은 글자에 먹과 성격을 함께 더한다
@@ -256,8 +280,18 @@ def hangul(l,v,t,P,ox=30):
     from pathops import Path
     cut=set().union(*(g[3] for g in L)) if L else set(); body=Path(); pen=body.getPen()
     ww,wb=(w*PEARL[0],w*PEARL[1]) if MODE=='pearl' else (w*.9,w*1.22) if MODE=='node' else (w,w)
-    blob(frozenset(set(px)-cut),c,ww,pen,ox,oy,high=cy,eye=EYE)      # 칸의 높이를 조금 늘이거나 줄여 윗선과 아랫선을 함께 맞춘다
-    at=lambda q:(ox+(q[0]+.5)*c,oy+(q[1]+.5)*cy); r=w/2; feet=set()
+    HD=heads(l,v,t,n,px); hy,ho=cy,oy
+    if HD:      # 기둥 옆 닿자: 맨 아랫줄은 제자리, 맨 윗줄은 HEAD에
+        y0,y1=min(y for _,y in HD),max(y for _,y in HD); top=HEAD[bool(t)]+peak(l)-w/2; low=oy+(y0+.5)*cy
+        if y1>y0: hy=(top-low)/(y1-y0); ho=low-(y0+.5)*hy
+    P0=set(px); cor={g[0] for g in L if g[0] not in P0 and (g[0][0]-1,g[0][1]) in P0}      # 강, 칼의 ㄱ: 윗줄 끝과 빗금 목 사이에 팬 작은 홈을 메운다
+    ch={q for q in cor if (q[0]-1,q[1]) in HD}
+    if HD-cut: blob(frozenset((HD-cut)|ch),c,ww,pen,ox,ho,high=hy,eye=EYE)
+    blob(frozenset((P0-cut-HD)|(cor-ch)),c,ww,pen,ox,oy,high=cy,eye=EYE)      # 칸의 높이를 조금 늘이거나 줄여 윗선과 아랫선을 함께 맞춘다
+    up=set(HD)      # 빗금 다리의 목은 깎인 모라서 칸 집합에 없을 때가 있다(강, 칼의 ㄱ). 다리가 닿자의 것이면 목도 닿자의 높이표를 쓴다
+    for g in L:
+        if g[3]<=HD: up|={g[0],g[2]}|({g[1]} if g[1] else set())
+    at=lambda q:(ox+(q[0]+.5)*c,(ho+(q[1]+.5)*hy) if q in up else (oy+(q[1]+.5)*cy)); r=w/2; feet=set()
     for neck,bend,foot,_ in L:
         pts=[at(neck)]+([at(bend)] if bend else [])+[at(foot)]; feet.add(foot)
         for i,(A,B_) in enumerate(zip(pts,pts[1:])):

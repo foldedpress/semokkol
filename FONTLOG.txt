@@ -4,7 +4,7 @@ FONTLOG for 세모꼴 (Semokkol)
 곁줄기를 세모로 바꾼 글꼴
 A Hangul display face that turns every short vowel stroke into a solid triangle. Circles become diamonds and the corners lean. Two weights.
 
-Version 1.000, 2026-12-21
+Version 1.001, 2026-12-26
 License: SIL Open Font License 1.1 (OFL.txt)
 
 AI
@@ -15,6 +15,13 @@ No image-generation AI was used.
 
 ChangeLog / 바뀐 내용
 ---------------------
+2026-12-26 (Version 1.001)
+- 인디자인 글꼴 메뉴에 한글 이름이 뜨도록 했습니다.
+- 세로쓰기에 맞춰 괄호, 줄표, 말줄임표, 따옴표, 쉼표, 마침표를 따로 준비했습니다.
+- 글자 모양과 가로 폭, 커닝은 1.000과 같습니다.
+- 맥의 크롬 브라우저와 인디자인 2027에서 확인했습니다. 종이에 찍어 보거나 일러스트레이터, 포토샵, 윈도에서 써 보지는 못했습니다.
+  The Korean name now shows up in InDesign's font menu. Adds forms for vertical setting. Letterforms, widths and kerning are unchanged.
+
 2026-12-21 (Version 1.000)
 - Bold의 작은 마름모 테를 굵혔습니다.
 - 아, 어, 에의 긴 마름모 높이를 1.32배 안으로 묶어 아, 어, 오, 우의 짙기를 맞췄습니다.

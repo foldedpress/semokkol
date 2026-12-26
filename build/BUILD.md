@@ -15,6 +15,8 @@ cd 제작 && ../v/bin/python make_vec.py trib tri
 - `grid.py`, `bead.py`: 칸으로 짜는 벌들의 한글(기운모꼴, 주사선체, 오락실체, 방울모꼴)
 - `latin.py`, `roman.py`, `pixroman.py`, `cellroman.py`: 로마자와 숫자
 - `hankern.py`: 구워진 윤곽을 재어 만드는 한글 커닝
+- `base.py`: 글꼴 파일로 묶는 곳. 글꼴마다의 버전 번호도 여기에 적습니다
+- `세로.py`, `세로부호.py`: 세로쓰기. 세로용 괄호, 줄표, 말줄임표, 따옴표, 쉼표, 마침표와 세로 너비를 더합니다. `base.py`가 끝에서 불러 씁니다
 - `check.py`, `grey.py`: 빈 글자와 같은 모양, 글자마다의 짙기 검사
 
 글꼴 이름표의 만든 사람과 주소는 `credit.py`로 나중에 적었습니다.
